@@ -5,7 +5,20 @@ if(url.pathname!='/api')return new Response("Talent API",{headers:{'Content-Type
 if(r.method!='POST'||r.headers.get('origin')!==url.origin||r.headers.get('content-type')!='application/json')return new Response('',{status:403})
 let {op,id,p,name,msg,n,unit,key,code,role,confirm,repeat,pin,members}=await r.json()
 let q=s=>DB.prepare(s)
-if(op=='view'||op=='setup')await q('create table if not exists wallet(k integer primary key,v text)').run();let row=await q('select * from wallet where k=1').first()
+if(typeof op!=='string'||!['view','setup','login','verify','activate','logout','give','add','import','settings'].includes(op))return send({error:'잘못된 요청입니다.'})
+if(['setup','login','verify','activate'].includes(op)){
+const ip=r.headers.get('cf-connecting-ip')||'local'
+const bucket=Math.floor(Date.now()/60000)
+await q('create table if not exists limits(ip text primary key, minute integer, hits integer)').run()
+const rate=await q('insert into limits values(?,?,1) on conflict(ip) do update set hits=case when minute=excluded.minute then hits+1 else 1 end,minute=excluded.minute returning hits').bind(ip,bucket).first()
+if(rate.hits>60)return send({error:'잠시 후 다시 시도해 주세요.'})
+if(rate.hits===1)await q('delete from limits where minute < ?').bind(bucket-2).run()
+}
+let row
+try{row=await q('select * from wallet where k=1').first()}
+catch(e){if(!String(e).includes('no such table'))throw e
+await q('create table if not exists wallet(k integer primary key,v text)').run()
+row=await q('select * from wallet where k=1').first()}
 let d=row?JSON.parse(row.v):{team:'우리 부서',unit:'달란트',users:[],logs:[],sid:{}}
 let find=x=>d.users.find(u=>u.id===x),me=find(d.sid[key]?.end>Date.now()?d.sid[key].id:null),bad=error=>send({error})
 const validDay=x=>{let m=+x.slice(0,2),day=+x.slice(2);return m>=1&&m<=12&&day>0&&day<=new Date(Date.UTC(2000,m,0)).getUTCDate()}
@@ -14,7 +27,7 @@ const real=x=>typeof x=='string'&&/^[가-힣a-zA-Z][가-힣a-zA-Z ·'-]{0,28}[�
 const byName=x=>d.users.find(u=>u.name===x)
 let valid=()=>typeof p=='string'&&p.length>=10&&p.length<=128
 if(!d.users.length&&op!='setup')return send({setup:true})
-if(op=='setup'&&!row){id='admin';if(!SETUP_KEY||code!==SETUP_KEY||!real(name)||confirm!==name||repeat!==p||!valid())return bad('설정 코드, 실명과 비밀번호를 확인해 주세요.')
+if(op=='setup'&&!row){id='admin';if(!SETUP_KEY||SETUP_KEY.length<20||code!==SETUP_KEY||!real(name)||confirm!==name||repeat!==p||!valid())return bad('설정 코드, 실명과 비밀번호를 확인해 주세요.')
 let salt=crypto.randomUUID();me={id,name,salt,h:await hash(p,salt),bal:0};d.users.push(me)}
 else if(op=='verify'||op=='activate'){
 me=byName(name)
@@ -53,8 +66,11 @@ issued=crypto.randomUUID().replaceAll('-','').slice(0,16);u.salt=crypto.randomUU
 else if(op=='settings'&&name?.trim()&&unit?.trim()&&name.length<=25&&unit.length<=10){d.team=name;d.unit=unit}
 else if(op=='give'&&find(id)&&id!='admin'&&Number.isInteger(n)&&n>0&&n<=99999&&typeof msg=='string'&&msg.length<=120){find(id).bal+=n;d.logs.unshift({id,name:find(id).name,n,msg,t:Date.now()})}
 else return bad('입력 내용을 확인해 주세요.')}
+if(op=='view'&& !me)return send({login:true})
 if(op!='view'){
-let v=JSON.stringify(d),res=await(row?q('update wallet set v=? where k=1 and v=?').bind(v,row.v):q('insert or ignore into wallet values(1,?)').bind(v)).run()
+let v=JSON.stringify(d)
+if(new TextEncoder().encode(v).length>1700000)return bad('저장 용량을 확인해 주세요.')
+let res=await(row?q('update wallet set v=? where k=1 and v=?').bind(v,row.v):q('insert or ignore into wallet values(1,?)').bind(v)).run()
 if(!res.meta.changes)return bad('다른 변경이 있어요. 다시 시도해 주세요.')}
 return send({issued,key,admin,team:d.team,unit:d.unit,name:me.name,bal:me.bal,users:d.users.slice(1).map(({id,name,bal})=>({id:admin?id:'',name,bal})).sort((a,b)=>b.bal-a.bal),logs:d.logs.filter(x=>admin||x.id==me.id).slice(0,100)})
 }}
