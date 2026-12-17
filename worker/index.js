@@ -1,0 +1,31 @@
+const hash=async(p,s)=>{let e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(p),'PBKDF2',false,['deriveBits']);return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(s),iterations:100000,hash:'SHA-256'},k,256))))}
+export default {async fetch(r,{DB}){
+let url=new URL(r.url),send=x=>Response.json(x,{headers:{'Cache-Control':'no-store'}})
+if(url.pathname!='/api')return new Response("Talent API",{headers:{'Content-Type':'text/html;charset=utf-8'}})
+if(r.method!='POST'||r.headers.get('origin')!==url.origin||r.headers.get('content-type')!='application/json')return new Response('',{status:403})
+let {op,id,p,name,msg,n,unit,key}=await r.json()
+let q=s=>DB.prepare(s)
+if(op=='view'||op=='setup')await q('create table if not exists wallet(k integer primary key,v text)').run();let row=await q('select * from wallet where k=1').first()
+let d=row?JSON.parse(row.v):{team:'우리 부서',unit:'달란트',users:[],logs:[],sid:{}}
+let find=x=>d.users.find(u=>u.id===x),me=find(d.sid[key]?.end>Date.now()?d.sid[key].id:null),bad=error=>send({error})
+let valid=()=>typeof p=='string'&&p.length>=10&&p.length<=128&&/^[a-z0-9_-]{3,25}$/.test(id)&&name?.trim()&&name.length<=20
+if(!d.users.length&&op!='setup')return send({setup:true})
+if(op=='setup'&&!row){id='admin';name='관리자';if(!valid())return bad('비밀번호는 10~128자로 설정해 주세요.')
+let salt=crypto.randomUUID();me={id,name,salt,h:await hash(p,salt),bal:0};d.users.push(me)}
+else if(op=='login'){me=find(id);if(!me||await hash(p,me.salt)!=me.h)return bad('아이디와 비밀번호를 확인해 주세요.')}
+else if(!me)return send({login:true})
+let admin=me.id=='admin'
+if(['setup','login'].includes(op)){key=crypto.randomUUID();for(let k in d.sid)if(d.sid[k].end<Date.now())delete d.sid[k];d.sid[key]={id:me.id,end:Date.now()+43200000}}
+else if(op=='logout')delete d.sid[key]
+else if(op!='view'){
+if(!admin)return bad('관리자 전용입니다.')
+if(op=='add'){if(!valid()||find(id))return bad('중복 아이디 또는 입력 형식을 확인해 주세요.')
+let salt=crypto.randomUUID();d.users.push({id,name,salt,h:await hash(p,salt),bal:0})}
+else if(op=='settings'&&name?.trim()&&unit?.trim()&&name.length<=25&&unit.length<=10){d.team=name;d.unit=unit}
+else if(op=='give'&&find(id)&&id!='admin'&&Number.isInteger(n)&&n>0&&n<=99999&&typeof msg=='string'&&msg.length<=120){find(id).bal+=n;d.logs.unshift({id,name:find(id).name,n,msg,t:Date.now()})}
+else return bad('입력 내용을 확인해 주세요.')}
+if(op!='view'){
+let v=JSON.stringify(d),res=await(row?q('update wallet set v=? where k=1 and v=?').bind(v,row.v):q('insert or ignore into wallet values(1,?)').bind(v)).run()
+if(!res.meta.changes)return bad('다른 변경이 있어요. 다시 시도해 주세요.')}
+return send({key,admin,team:d.team,unit:d.unit,name:me.name,bal:me.bal,users:d.users.slice(1).map(({id,name,bal})=>({id:admin?id:'',name,bal})).sort((a,b)=>b.bal-a.bal),logs:d.logs.filter(x=>admin||x.id==me.id).slice(0,100)})
+}}
