@@ -25,10 +25,10 @@ if(op=='setup'&&!row){id='admin';if(!SETUP_KEY||code!==SETUP_KEY||!real(name)||c
 let salt=crypto.randomUUID();me={id,name,salt,h:await hash(p,salt),bal:0};d.users.push(me)}
 else if(op=='verify'||op=='activate'){
 me=byName(name)
-if(!me?.invite||me.until<Date.now()||typeof code!='string'||(me.birthday&& !/^\d{4}$/.test(pin))||await hash(me.birthday?code+":"+pin:code,me.salt)!==me.invite)return bad('실명, 생일 비밀번호와 초대 코드를 확인해 주세요. 코드는 24시간 동안 한 번만 사용할 수 있어요.')
+if(!me?.birthHash||me.h||typeof pin!='string'||!/^\d{4}$/.test(pin)||await hash(pin,me.salt)!==me.birthHash)return bad('등록된 실명과 생일 4자리를 확인해 주세요.')
 if(op=='verify')return send({verified:true})
 if(confirm!==name||!valid()||p!==repeat)return bad('본인 이름과 비밀번호를 다시 확인해 주세요.')
-me.h=await hash(p,me.salt);delete me.birthday;delete me.invite;delete me.until
+me.salt=crypto.randomUUID();me.h=await hash(p,me.salt);delete me.birthHash;delete me.birthday;delete me.invite;delete me.until
 }
 else if(op=='login'){me=byName(name);if(!me?.h||(me.id=='admin')!==(role=='admin')||typeof p!='string'||await hash(p,me.salt)!=me.h)return bad('아이디와 비밀번호를 확인해 주세요.')}
 else if(!me)return send({login:true})
@@ -41,11 +41,11 @@ if(op=='import'){
 if(!Array.isArray(members)||!members.length||members.length>150)return bad('등록 파일을 확인해 주세요.')
 let count=0
 for(let m of members){
-if(!real(m?.name)||!(/^[a-f0-9]{32}$/.test(m.salt))||!(/^[a-zA-Z0-9+/]{43}=$/.test(m.invite)))return bad('등록 파일 형식이 맞지 않아요.')
+if(!real(m?.name)||!(/^[a-f0-9]{32}$/.test(m.salt))||!(/^[a-zA-Z0-9+/]{43}=$/.test(m.birthHash)))return bad('등록 파일 형식이 맞지 않아요.')
 let u=byName(m.name)
-if(u?.h||u?.until>Date.now())continue
+if(u?.h)continue
 if(!u){u={name:m.name,id:crypto.randomUUID(),bal:0};d.users.push(u)}
-Object.assign(u,{salt:m.salt,invite:m.invite,birthday:true,until:Date.now()+86400000});count++
+delete u.invite;delete u.until;Object.assign(u,{salt:m.salt,birthHash:m.birthHash});count++
 }
 issued=count
 }
@@ -53,9 +53,9 @@ else if(op=='add'){
 if(typeof pin!='string'||!/^\d{4}$/.test(pin)||!validDay(pin))return bad('생일을 0221처럼 입력해 주세요.')
 if(!real(name))return bad('실명을 입력해 주세요.')
 let u=byName(name)
-if(u&&(!u.invite||u.until>Date.now()))return bad('이미 등록된 실명입니다. 동명이인은 관리자에게 문의해 주세요.')
+if(u?.h||u?.birthHash)return bad('이미 등록된 실명입니다. 동명이인은 관리자에게 문의해 주세요.')
 if(!u){u={id:crypto.randomUUID(),name,bal:0};d.users.push(u)}
-issued=crypto.randomUUID().replaceAll('-','').slice(0,16);u.salt=crypto.randomUUID();u.birthday=true;u.invite=await hash(issued+':'+pin,u.salt);u.until=Date.now()+86400000
+delete u.invite;delete u.until;u.salt=crypto.randomUUID();u.birthHash=await hash(pin,u.salt)
 }
 else if(op=='settings'&&name?.trim()&&unit?.trim()&&name.length<=25&&unit.length<=10){d.team=name;d.unit=unit}
 else if(op=='give'&&find(id)&&id!='admin'&&Number.isInteger(n)&&n>0&&n<=99999&&typeof msg=='string'&&msg.length<=120){find(id).bal+=n;d.logs.unshift({id,name:find(id).name,n,msg,t:Date.now()})}
@@ -77,10 +77,10 @@ const nm=field('name','실명 아이디','text','autocomplete=username maxlength
 const twice=field('confirm','본인 실명 다시 입력')+field('p','새 비밀번호 · 10자 이상','password','minlength=10 maxlength=128 autocomplete=new-password')+field('repeat','새 비밀번호 다시 입력','password','maxlength=128 autocomplete=new-password')+'<p role=status id=match>새 비밀번호를 두 번 입력해 주세요.</p>'
 function screen(page='member'){
 let first=page=='setup',admin=page=='admin',join=page=='verify',set=page=='activate'
-let title=first?'관리자 최초 설정':admin?'관리자 로그인':join?'초대 확인':set?'새 비밀번호 설정':'부서원 로그인'
+let title=first?'관리자 최초 설정':admin?'관리자 로그인':join?'첫 로그인':set?'새 비밀번호 설정':'부서원 로그인'
 root.innerHTML='<div class=login><aside><small>TALENT WALLET</small><h1>우리 부서 달란트</h1>함께 쌓은 마음과 기록</aside><section><h2>'+title+'</h2><p>아이디는 반드시 본인 실명을 사용해 주세요. 닉네임이나 다른 사람의 이름은 사용할 수 없어요.</p><form id="'+(first||join||set?page:'login')+'">'+
-(set?'<b>'+esc(pending.name)+'님 본인이 맞으신가요?</b>'+twice:nm+(first?(local?'':field('code','관리자 설정 코드','password'))+twice:join?birth+field('code','관리자에게 받은 초대 코드','text','autocomplete=off'):'<input type=hidden name=role value="'+page+'">'+field('p','비밀번호','password','autocomplete=current-password'))) +
-'<button '+(set||first?'disabled style="cursor:pointer"':'')+'>'+(first?'관리자 계정 만들기':join?'실명과 코드 확인':set?'비밀번호 설정 후 로그인':'로그인')+'</button></form>'+
+(set?'<b>'+esc(pending.name)+'님 본인이 맞으신가요?</b>'+twice:nm+(first?(local?'':field('code','관리자 설정 코드','password'))+twice:join?birth:'<input type=hidden name=role value="'+page+'">'+field('p','비밀번호','password','autocomplete=current-password'))) +
+'<button '+(set||first?'disabled style="cursor:pointer"':'')+'>'+(first?'관리자 계정 만들기':join?'실명과 생일 확인':set?'비밀번호 설정 후 로그인':'로그인')+'</button></form>'+
 (first?'':(page=='member'?'<button class=gold onclick="screen(\'verify\')">첫 로그인 · 생일 4자리로 시작</button>':'')+'<button class=plain onclick="screen(\''+(page=='member'?'admin':'member')+'\')">'+(page=='member'?'관리자 로그인':'부서원 로그인으로 돌아가기')+'</button>')+
 (local?'<p>기기 체험판 · 이 브라우저에만 저장돼요. 실제 개인정보 대신 예시 이름과 테스트용 비밀번호를 사용하세요.</p>':'')+'</section></div>'
 }
@@ -98,7 +98,7 @@ if(local&&op=='setup')data.code='local'
 const payload={op,key:sessionStorage.talentKey,...data}
 let d=await request(payload)
 if(d.error)return note(d.error)
-if(d.verified){pending={name:data.name,code:data.code,pin:data.pin};return screen('activate')}
+if(d.verified){pending={name:data.name,pin:data.pin};return screen('activate')}
 if(d.setup||d.login||op=='logout'){
 sessionStorage.removeItem('talentKey');last=null;pending={};return screen(d.setup?'setup':'member')}
 pending={}
@@ -108,7 +108,7 @@ if(last&&op=='view'&&!d.admin&&head&&head.t!==last.logs[0]?.t){note('✦ '+head.
 if(last&&op=='view'&&(d.admin||JSON.stringify(last)==JSON.stringify(d)))return
 last=d
 let opts=d.users.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('')
-root.innerHTML='<header>✦ '+esc(d.team)+'<button onclick="call(\'logout\')">로그아웃</button></header><aside><small>TALENT WALLET</small><h1>'+(d.admin?'부서원 '+d.users.length+'명':d.bal.toLocaleString()+' '+u)+'</h1>'+esc(d.name)+'님의 '+(d.admin?'관리 화면':'지갑')+'</aside><div class=grid><div>'+(d.admin?'<section><h2>'+u+' 지급</h2><form id=give><select required name=id><option value="">받는 사람 선택</option>'+opts+'</select><input type=number required min=1 max=99999 name=n placeholder="지급 수량"><input name=msg maxlength=120 placeholder="함께 보낼 메시지"><button>지급하기</button></form></section><section><h2>부서원 초대</h2><label>명단 일괄 등록 · 관리자용 JSON<input type=file accept=".json" id=roster></label><p>기존 활성 계정은 유지됩니다. 초대는 등록 후 24시간 유효합니다.</p><form id=add>'+nm+birth+'<button>개인 초대 코드 발급</button></form>'+(op=='import'?'<p>'+d.issued+'명 등록 완료</p>':d.issued?'<p>'+esc(data.name)+'님에게만 전달하세요. 24시간 이내 한 번 사용 가능합니다.</p><code style="user-select:all">'+esc(d.issued)+'</code>':'')+'</section><section><details><summary>부서명 · 보상 이름 변경</summary><form id=settings><input name=name required value="'+esc(d.team)+'"><input name=unit required value="'+u+'"><button>저장</button></form></details></section>':'')+'<section><h2>부서 순위</h2>'+(d.users.map((x,i)=>'<article><b>'+(i+1)+'　'+esc(x.name)+'</b><strong>'+x.bal+' '+u+'</strong></article>').join('')||'<p>첫 부서원을 등록해 주세요.</p>')+'</section></div><section><h2>최근 지급 내역</h2>'+(logs.map(x=>'<article><div>'+esc(x.name)+'<br>'+esc(x.msg)+'<br><small>'+new Date(x.t).toLocaleString('ko-KR')+'</small></div><strong>+'+x.n+' '+u+'</strong></article>').join('')||'<p>아직 지급 내역이 없어요.</p>')+'</section></div>'
+root.innerHTML='<header>✦ '+esc(d.team)+'<button onclick="call(\'logout\')">로그아웃</button></header><aside><small>TALENT WALLET</small><h1>'+(d.admin?'부서원 '+d.users.length+'명':d.bal.toLocaleString()+' '+u)+'</h1>'+esc(d.name)+'님의 '+(d.admin?'관리 화면':'지갑')+'</aside><div class=grid><div>'+(d.admin?'<section><h2>'+u+' 지급</h2><form id=give><select required name=id><option value="">받는 사람 선택</option>'+opts+'</select><input type=number required min=1 max=99999 name=n placeholder="지급 수량"><input name=msg maxlength=120 placeholder="함께 보낼 메시지"><button>지급하기</button></form></section><section><h2>부서원 등록</h2><label>명단 일괄 등록 · 관리자용 JSON<input type=file accept=".json" id=roster></label><p>기존 활성 계정은 유지됩니다. 생일 전용 등록 파일을 선택하세요.</p><form id=add>'+nm+birth+'<button>부서원 등록</button></form>'+(op=='import'?'<p>'+d.issued+'명 등록 완료</p>':'')+'</section><section><details><summary>부서명 · 보상 이름 변경</summary><form id=settings><input name=name required value="'+esc(d.team)+'"><input name=unit required value="'+u+'"><button>저장</button></form></details></section>':'')+'<section><h2>부서 순위</h2>'+(d.users.map((x,i)=>'<article><b>'+(i+1)+'　'+esc(x.name)+'</b><strong>'+x.bal+' '+u+'</strong></article>').join('')||'<p>첫 부서원을 등록해 주세요.</p>')+'</section></div><section><h2>최근 지급 내역</h2>'+(logs.map(x=>'<article><div>'+esc(x.name)+'<br>'+esc(x.msg)+'<br><small>'+new Date(x.t).toLocaleString('ko-KR')+'</small></div><strong>+'+x.n+' '+u+'</strong></article>').join('')||'<p>아직 지급 내역이 없어요.</p>')+'</section></div>'
 if(['give','add','settings'].includes(op))note('저장했어요.')
 }catch{note('서버 연결을 확인해 주세요.')}finally{busy=false}}
 document.oninput=e=>{
@@ -121,7 +121,7 @@ out.style.color=ok?'#047451':'#a43d28'
 f.querySelector('button').disabled=!ok
 }
 document.onchange=async e=>{if(e.target.id!='roster'||!e.target.files.length)return
-try{let members=JSON.parse(await e.target.files[0].text());if(confirm(members.length+'명의 초대 정보를 등록할까요?'))await call('import',{members})}catch{note('등록 파일을 확인해 주세요.')}}
+try{let members=JSON.parse(await e.target.files[0].text());if(confirm(members.length+'명의 생일 인증 정보를 등록할까요?'))await call('import',{members})}catch{note('등록 파일을 확인해 주세요.')}}
 document.onsubmit=e=>{e.preventDefault();let f=e.target,v=Object.fromEntries(new FormData(f));if(v.n)v.n=Number(v.n);call(f.id,v)}
 document.addEventListener('click',()=>{if(window.AudioContext)ctx??=new AudioContext()})
 call();setInterval(()=>{if(last&&!last.admin&&!document.hidden)call()},4000)
