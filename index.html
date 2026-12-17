@@ -1,0 +1,44 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>우리 부서 달란트</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5fa;color:#17233e;font:16px/1.55 Pretendard,system-ui,sans-serif;letter-spacing:-.04em}main{width:min(92%,820px);margin:auto;padding:6vh 0}header,article{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:22px;font-size:20px;font-weight:800}section,aside{padding:26px;border-radius:24px;background:white;margin-bottom:16px;box-shadow:0 10px 35px #10214709}aside{position:relative;overflow:hidden;color:white;background:linear-gradient(115deg,#101a33,#253d65);padding:32px}aside:after{content:'✦';position:absolute;right:6%;top:18%;font:82px Georgia;color:#ffde93;border:5px double;border-radius:100%;width:104px;height:104px;text-align:center;line-height:104px;transform:rotate(14deg);box-shadow:0 0 55px #ffdc8230}aside small{color:#f8d68b;letter-spacing:.2em}h1{font-size:30px;margin:14px 0 3px}h2{margin:0 0 16px;font-size:19px}input,select,button{border:1px solid #dde2eb;border-radius:12px;font:inherit;color:inherit;background:white;padding:13px;width:100%;margin:5px 0 10px}button{cursor:pointer;background:#172847;color:white;border:none;font-weight:700}header button{width:auto;background:#e4e9f2;color:#354567;font-size:14px;padding:9px 14px}button:disabled{opacity:.5}article{padding:14px 0;border-top:1px solid #edf0f6;overflow-wrap:anywhere}strong{color:#97630a;white-space:nowrap}small,p{color:#66748b;font-size:14px}summary{cursor:pointer;font-weight:bold}details form{margin-top:16px}#toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#101d34ed;color:#ffdf92;padding:16px 22px;border-radius:16px;width:max-content;max-width:90%;z-index:3}#toast:empty{display:none}.login{max-width:440px;margin:7vh auto}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:650px){.grid{display:block}aside:after{font-size:54px;width:72px;height:72px;line-height:72px}aside{padding:24px}h1{font-size:25px}}
+</style><main></main><div id=toast role=status></div><script>
+const root=document.querySelector('main'),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let last,busy=false,timer,ctx
+function note(s){toast.textContent=s;clearTimeout(timer);timer=setTimeout(()=>toast.textContent='',4200)}
+const pass='<input type=password name=p placeholder="비밀번호 10자 이상" required minlength=10 maxlength=128>',uid='<input name=id placeholder="아이디 (영문 소문자, 숫자, _, -)" pattern="[a-z0-9_\\-]{3,25}" required>'
+let role='',db={team:'우리 부서',unit:'달란트',users:[{id:'minsu',name:'김민수',bal:15},{id:'jiu',name:'이지우',bal:10}],logs:[{id:'minsu',name:'김민수',msg:'모임 준비 고마워요!',n:15,t:Date.now()},{id:'jiu',name:'이지우',msg:'환영합니다!',n:10,t:Date.now()}]}
+function demo(op,data){
+if(op=='logout')role=''
+if(op=='login')role=data.id
+if(!role)return {login:true}
+if(op=='settings'){db.team=data.name;db.unit=data.unit}
+if(op=='give'){
+let x=db.users.find(u=>u.id==data.id)
+x.bal+=data.n;db.logs.unshift({...data,name:x.name,t:Date.now()})
+}
+return {...db,key:'demo',admin:role=='admin',name:role=='admin'?'관리자':'김민수',bal:db.users.find(x=>x.id=='minsu').bal,logs:db.logs.filter(x=>role=='admin'||x.id==role),users:[...db.users].sort((a,b)=>b.bal-a.bal)}
+}
+async function call(op='view',data={}){
+if(busy)return;busy=true
+try{
+let d=demo(op,data)
+if(d.error)return note(d.error)
+if(d.setup||d.login||op=='logout'){
+sessionStorage.removeItem('key');last=null
+root.innerHTML='<div class=login><aside><small>TALENT WALLET</small><h1>우리 부서 달란트</h1>함께 쌓은 마음과 기록</aside><section><h2>체험할 역할을 선택하세요</h2><p>관리자로 김민수에게 지급한 뒤 로그아웃하고 부서원으로 확인해 보세요.</p><button id=manager>관리자로 체험하기</button><button style="background:#f7d890;color:#17233e" id=member>김민수 · 부서원으로 보기</button><p>가상 데이터로 작동하며 새로고침하면 초기화돼요. 다른 기기와 연동되지 않아요.</p></section></div>'
+document.querySelector('#manager').onclick=()=>call('login',{id:'admin'})
+document.querySelector('#member').onclick=()=>call('login',{id:'minsu'})
+return}
+sessionStorage.key=d.key
+let u=esc(d.unit),logs=d.logs,head=logs[0]
+if(last&&op=='view'&&!d.admin&&head&&head.t!==last.logs[0]?.t){note('✦ '+head.n+' '+d.unit+' 도착! '+head.msg);if(ctx){let a=ctx.createOscillator(),g=ctx.createGain();a.connect(g);g.connect(ctx.destination);g.gain.value=.04;a.frequency.value=880;a.start();a.stop(ctx.currentTime+.25)}for(let i=0;i<24;i++){let el=document.createElement('b');el.textContent='✦';el.style='position:fixed;top:-30px;color:#d99e28;left:'+Math.random()*100+'%';document.body.append(el);el.animate([{transform:'translateY(110vh) rotate(400deg)'}],900+Math.random()*1300).onfinish=()=>el.remove()}}
+if(last&&op=='view'&&(d.admin||JSON.stringify(last)==JSON.stringify(d)))return
+last=d
+let opts=d.users.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+esc(x.id)+'</option>').join('')
+root.innerHTML='<header>✦ 체험 · '+esc(d.team)+'<button onclick="call(\'logout\')">로그아웃</button></header><aside><small>TALENT WALLET</small><h1>'+(d.admin?'부서원 '+d.users.length+'명':d.bal.toLocaleString()+' '+u)+'</h1>'+esc(d.name)+'님의 '+(d.admin?'관리 화면':'지갑')+'</aside><div class=grid><div>'+(d.admin?'<section><h2>'+u+' 지급</h2><form id=give><select required name=id><option value="">받는 사람 선택</option>'+opts+'</select><input type=number required min=1 max=99999 name=n placeholder="지급 수량"><input name=msg maxlength=120 placeholder="함께 보낼 메시지"><button>지급하기</button></form></section><section><details><summary>부서명 · 보상 이름 변경</summary><form id=settings><input name=name required value="'+esc(d.team)+'"><input name=unit required value="'+u+'"><button>저장</button></form></details></section>':'')+'<section><h2>부서 순위</h2>'+(d.users.map((x,i)=>'<article><b>'+(i+1)+'　'+esc(x.name)+'</b><strong>'+x.bal+' '+u+'</strong></article>').join('')||'<p>첫 부서원을 등록해 주세요.</p>')+'</section></div><section><h2>최근 지급 내역</h2>'+(logs.map(x=>'<article><div>'+esc(x.name)+'<br>'+esc(x.msg)+'<br><small>'+new Date(x.t).toLocaleString('ko-KR')+'</small></div><strong>+'+x.n+' '+u+'</strong></article>').join('')||'<p>아직 지급 내역이 없어요.</p>')+'</section></div>'
+if(['give','add','settings'].includes(op))note('체험 화면에 반영했어요.')
+}catch{note('서버 연결을 확인해 주세요.')}finally{busy=false}}
+document.onsubmit=e=>{e.preventDefault();let f=e.target,v=Object.fromEntries(new FormData(f));if(v.n)v.n=Number(v.n);call(f.id,v)}
+document.addEventListener('click',()=>{if(window.AudioContext)ctx??=new AudioContext()})
+call();setInterval(()=>{if(last&&!last.admin&&!document.hidden)call()},4000)
+</script></html>
