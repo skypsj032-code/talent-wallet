@@ -31,10 +31,10 @@ if(op=='setup'&&!row){id='admin';if(!SETUP_KEY||SETUP_KEY.length<20||code!==SETU
 let salt=crypto.randomUUID();me={id,name,salt,h:await hash(p,salt),bal:0};d.users.push(me)}
 else if(op=='verify'||op=='activate'){
 me=byName(name)
-if(!me?.invite||me.until<Date.now()||typeof code!='string'||(me.birthday&& !/^\d{4}$/.test(pin))||await hash(me.birthday?code+":"+pin:code,me.salt)!==me.invite)return bad('실명, 생일 비밀번호와 초대 코드를 확인해 주세요. 코드는 24시간 동안 한 번만 사용할 수 있어요.')
+if(!me?.birthHash||me.h||typeof pin!='string'||!/^\d{4}$/.test(pin)||await hash(pin,me.salt)!==me.birthHash)return bad('등록된 실명과 생일 4자리를 확인해 주세요.')
 if(op=='verify')return send({verified:true})
 if(confirm!==name||!valid()||p!==repeat)return bad('본인 이름과 비밀번호를 다시 확인해 주세요.')
-me.h=await hash(p,me.salt);delete me.birthday;delete me.invite;delete me.until
+me.salt=crypto.randomUUID();me.h=await hash(p,me.salt);delete me.birthHash;delete me.birthday;delete me.invite;delete me.until
 }
 else if(op=='login'){me=byName(name);if(!me?.h||(me.id=='admin')!==(role=='admin')||typeof p!='string'||await hash(p,me.salt)!=me.h)return bad('아이디와 비밀번호를 확인해 주세요.')}
 else if(!me)return send({login:true})
@@ -47,11 +47,11 @@ if(op=='import'){
 if(!Array.isArray(members)||!members.length||members.length>150)return bad('등록 파일을 확인해 주세요.')
 let count=0
 for(let m of members){
-if(!real(m?.name)||!(/^[a-f0-9]{32}$/.test(m.salt))||!(/^[a-zA-Z0-9+/]{43}=$/.test(m.invite)))return bad('등록 파일 형식이 맞지 않아요.')
+if(!real(m?.name)||!(/^[a-f0-9]{32}$/.test(m.salt))||!(/^[a-zA-Z0-9+/]{43}=$/.test(m.birthHash)))return bad('등록 파일 형식이 맞지 않아요.')
 let u=byName(m.name)
-if(u?.h||u?.until>Date.now())continue
+if(u?.h)continue
 if(!u){u={name:m.name,id:crypto.randomUUID(),bal:0};d.users.push(u)}
-Object.assign(u,{salt:m.salt,invite:m.invite,birthday:true,until:Date.now()+86400000});count++
+delete u.invite;delete u.until;Object.assign(u,{salt:m.salt,birthHash:m.birthHash});count++
 }
 issued=count
 }
@@ -59,9 +59,9 @@ else if(op=='add'){
 if(typeof pin!='string'||!/^\d{4}$/.test(pin)||!validDay(pin))return bad('생일을 0221처럼 입력해 주세요.')
 if(!real(name))return bad('실명을 입력해 주세요.')
 let u=byName(name)
-if(u&&(!u.invite||u.until>Date.now()))return bad('이미 등록된 실명입니다. 동명이인은 관리자에게 문의해 주세요.')
+if(u?.h||u?.birthHash)return bad('이미 등록된 실명입니다. 동명이인은 관리자에게 문의해 주세요.')
 if(!u){u={id:crypto.randomUUID(),name,bal:0};d.users.push(u)}
-issued=crypto.randomUUID().replaceAll('-','').slice(0,16);u.salt=crypto.randomUUID();u.birthday=true;u.invite=await hash(issued+':'+pin,u.salt);u.until=Date.now()+86400000
+delete u.invite;delete u.until;u.salt=crypto.randomUUID();u.birthHash=await hash(pin,u.salt)
 }
 else if(op=='settings'&&name?.trim()&&unit?.trim()&&name.length<=25&&unit.length<=10){d.team=name;d.unit=unit}
 else if(op=='give'&&find(id)&&id!='admin'&&Number.isInteger(n)&&n>0&&n<=99999&&typeof msg=='string'&&msg.length<=120){find(id).bal+=n;d.logs.unshift({id,name:find(id).name,n,msg,t:Date.now()})}
@@ -74,3 +74,4 @@ let res=await(row?q('update wallet set v=? where k=1 and v=?').bind(v,row.v):q('
 if(!res.meta.changes)return bad('다른 변경이 있어요. 다시 시도해 주세요.')}
 return send({issued,key,admin,team:d.team,unit:d.unit,name:me.name,bal:me.bal,users:d.users.slice(1).map(({id,name,bal})=>({id:admin?id:'',name,bal})).sort((a,b)=>b.bal-a.bal),logs:d.logs.filter(x=>admin||x.id==me.id).slice(0,100)})
 }}
+
