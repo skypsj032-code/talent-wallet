@@ -1,0 +1,41 @@
+import { STYLES } from './styles.js';
+import { CLIENT_SCRIPT } from './client.js';
+
+const FAVICON_DATA_URI =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230F5E43' stroke='%2317201C' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='21' fill='%23FFD15C' stroke='%2317201C' stroke-width='2'/%3E%3Cpath d='M32 13l3.6 13.4L49 32l-13.4 3.6L32 51l-3.6-15.4L15 32l13.4-5.6z' fill='%23FFFDF6' stroke='%2317201C' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E";
+
+export function renderAppHtml() {
+  return `<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>우리 부서 달란트 · 성탄절 에디션</title>
+  <meta name="description" content="청년부 성탄절 달란트 선물과 실시간 현황판, 격려 메시지를 함께 나누는 달란트 지갑">
+  <meta name="theme-color" content="#0F5E43">
+  <link rel="icon" type="image/svg+xml" href="${FAVICON_DATA_URI}">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>${STYLES}</style>
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+  <main id="app" class="app-shell is-narrow" aria-live="polite">
+    <div class="loading-card" role="status">
+      <svg class="loading-coin" width="60" height="60" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="32" cy="32" r="26" fill="#FFD15C" stroke="#17201C" stroke-width="2.4"/>
+        <circle cx="32" cy="32" r="20" stroke="#0F5E43" stroke-width="1.5" stroke-dasharray="3 3"/>
+        <path d="M32 14l3.6 12.8L48.5 32l-12.9 3.6L32 50l-3.6-14.4L15.5 32l12.9-5.2z" fill="#FFFDF6" stroke="#17201C" stroke-width="2" stroke-linejoin="round"/>
+      </svg>
+      <h1>달란트 지갑을 열고 있어요…</h1>
+      <p>잠시만 기다려 주세요.</p>
+    </div>
+  </main>
+  <div id="modal-root"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+  <script>${CLIENT_SCRIPT}</script>
+</body>
+</html>
+`;
+}

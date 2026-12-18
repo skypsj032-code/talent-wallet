@@ -1,7 +1,99 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>우리 부서 달란트</title>
-<script>location.replace("https://talent-wallet-db.search-trends.workers.dev/")</script>
-<noscript><meta http-equiv="refresh" content="0;url=https://talent-wallet-db.search-trends.workers.dev/"></noscript>
-<style>body{background:#101a33;color:white;font:18px system-ui;text-align:center;margin:30vh auto}a{color:#ffdf92}</style></head>
-<body><h1>우리 부서 달란트</h1><a href="https://talent-wallet-db.search-trends.workers.dev/">달란트 로그인 화면 열기</a></body></html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>우리 부서 달란트 · 성탄절 에디션</title>
+  <meta name="description" content="청년부 성탄절 달란트 지갑 로그인 화면으로 이동합니다.">
+  <script>location.replace("https://talent-wallet-db.search-trends.workers.dev/")</script>
+  <noscript><meta http-equiv="refresh" content="0;url=https://talent-wallet-db.search-trends.workers.dev/"></noscript>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100dvh;
+      display:grid;
+      place-items:center;
+      padding:20px;
+      background:#FAF8F3;
+      background-image:
+        radial-gradient(ellipse 75% 50% at 15% 8%,rgba(15,94,67,.12),transparent 65%),
+        radial-gradient(ellipse 65% 45% at 88% 92%,rgba(214,51,59,.09),transparent 65%);
+      color:#17201C;
+      font:15px/1.55 'Pretendard Variable',Pretendard,system-ui,sans-serif;
+      word-break:keep-all;
+    }
+    .card{
+      width:min(100%,410px);
+      background:#FFFFFF;
+      border:1px solid #E6E3DC;
+      border-radius:24px;
+      overflow:hidden;
+      box-shadow:0 16px 38px -14px rgba(23,32,28,.12);
+      text-align:center;
+    }
+    .hero{
+      padding:28px 24px 24px;
+      background:linear-gradient(135deg,#0B3D2C,#0F5E43 60%,#197252);
+      color:#fff;
+    }
+    .badge{
+      width:68px;
+      height:68px;
+      border-radius:999px;
+      background:rgba(255,255,255,.94);
+      display:grid;
+      place-items:center;
+      margin:0 auto 12px;
+      box-shadow:0 8px 20px rgba(0,0,0,.18);
+    }
+    .badge svg{width:46px;height:46px}
+    small{
+      display:block;
+      font-size:11px;
+      font-weight:700;
+      letter-spacing:.18em;
+      color:#FFD15C;
+      margin-bottom:4px;
+    }
+    h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.025em}
+    .body{padding:24px}
+    p{margin:0 0 18px;color:#525B56;font-size:14px}
+    a{
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      min-height:48px;
+      border-radius:13px;
+      background:#D6333B;
+      color:#fff;
+      text-decoration:none;
+      font-weight:700;
+      box-shadow:0 8px 18px -6px rgba(214,51,59,.42);
+    }
+    a:hover{background:#B22229}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="hero">
+      <div class="badge" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="25" fill="#FFD15C" stroke="#17201C" stroke-width="2.4"/>
+          <circle cx="32" cy="32" r="19" stroke="#0F5E43" stroke-width="1.4" stroke-dasharray="3 3"/>
+          <path d="M32 14l3.6 12.8L48.5 32l-12.9 3.6L32 50l-3.6-14.4L15.5 32l12.9-5.2z" fill="#FFFDF6" stroke="#17201C" stroke-width="2" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <small>MERRY CHRISTMAS</small>
+      <h1>우리 부서 달란트</h1>
+    </div>
+    <div class="body">
+      <p>성탄절 달란트 지갑 화면으로 이동하고 있어요.<br>열리지 않으면 아래 버튼을 눌러 주세요.</p>
+      <a href="https://talent-wallet-db.search-trends.workers.dev/">달란트 지갑 열기</a>
+    </div>
+  </main>
+</body>
+</html>
